@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Extract ML features from LLVM IR files."""
 import os
 import sys
 import argparse
@@ -15,8 +16,8 @@ logger = logging.getLogger(__name__)
 
 def main():
     parser = argparse.ArgumentParser(description="Extract ML features from LLVM IR files.")
-    parser.add_argument("--ir-dir", type=str, required=True, help="Directory containing .ll files")
-    parser.add_argument("--output", type=str, required=True, help="Output CSV file path")
+    parser.add_argument("--ir-dir", type=str, default="datasets/raw/ir", help="Directory containing .ll files")
+    parser.add_argument("--output", type=str, default="datasets/features.csv", help="Output CSV file path")
     args = parser.parse_args()
 
     ir_dir = Path(args.ir_dir)

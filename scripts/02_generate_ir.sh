@@ -7,21 +7,35 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 BENCHMARK_DIR="$PROJECT_DIR/benchmarks/polybench"
+
+if [ ! -d "$BENCHMARK_DIR" ]; then
+    # Look for any polybench directory under benchmarks/
+    ALT_DIR=$(find "$PROJECT_DIR/benchmarks" -maxdepth 1 -type d -name "polybench*" 2>/dev/null | head -n 1 || true)
+    if [ -n "$ALT_DIR" ] && [ -d "$ALT_DIR" ]; then
+        BENCHMARK_DIR="$ALT_DIR"
+    fi
+fi
+
 UTILS_DIR="$BENCHMARK_DIR/utilities"
 IR_DIR="$PROJECT_DIR/datasets/raw/ir"
 
 mkdir -p "$IR_DIR"
 
 if [ ! -d "$BENCHMARK_DIR" ]; then
-    echo "ERROR: Benchmark directory $BENCHMARK_DIR not found."
+    echo "ERROR: Benchmark directory not found at $BENCHMARK_DIR."
     exit 1
 fi
 
-BENCHMARKS=$(find "$BENCHMARK_DIR" -name "*.c" \
+mapfile -t BENCHMARK_FILES < <(find "$BENCHMARK_DIR" -name "*.c" \
     -not -path "*/utilities/*" \
     -not -name "polybench.c" | sort)
 
-TOTAL=$(echo "$BENCHMARKS" | wc -l)
+TOTAL=${#BENCHMARK_FILES[@]}
+if [ "$TOTAL" -eq 0 ]; then
+    echo "ERROR: No benchmark .c files found in $BENCHMARK_DIR"
+    exit 1
+fi
+
 COUNT=0
 SUCCESS=0
 FAILED=0
@@ -29,7 +43,7 @@ FAILED=0
 echo "Generating LLVM IR for $TOTAL benchmarks..."
 echo ""
 
-for src_file in $BENCHMARKS; do
+for src_file in "${BENCHMARK_FILES[@]}"; do
     program_name=$(basename "$src_file" .c)
     src_dir=$(dirname "$src_file")
     COUNT=$((COUNT + 1))

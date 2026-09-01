@@ -5,8 +5,10 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 import logging
+import sys
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 def main():
     parser = argparse.ArgumentParser(description="Build dataset for ML training.")
@@ -16,42 +18,68 @@ def main():
     parser.add_argument("--output", default="datasets/dataset.csv")
     args = parser.parse_args()
 
-    # Stub data logic if files don't exist
     try:
         features_df = pd.read_csv(args.features)
         runtime_df = pd.read_csv(args.runtime)
         compile_df = pd.read_csv(args.compile)
-    except FileNotFoundError:
-        logging.warning("Missing input files. Please ensure features, runtime, and compile CSVs exist.")
-        return
+    except FileNotFoundError as e:
+        logger.error(f"Missing input file: {e}")
+        sys.exit(1)
+
+    # Normalize opt_level (strip leading '-')
+    runtime_df['opt_level'] = runtime_df['opt_level'].astype(str).str.lstrip('-')
+    compile_df['opt_level'] = compile_df['opt_level'].astype(str).str.lstrip('-')
+
+    # Detect runtime column name
+    runtime_col = 'runtime_s' if 'runtime_s' in runtime_df.columns else ('runtime' if 'runtime' in runtime_df.columns else None)
+    if not runtime_col:
+        logger.error("Could not find runtime column in runtime CSV.")
+        sys.exit(1)
+        
+    runtime_df[runtime_col] = pd.to_numeric(runtime_df[runtime_col], errors='coerce')
 
     # Compute median runtime per program and opt_level
-    median_runtime = runtime_df.groupby(['program', 'opt_level'])['runtime'].median().unstack(fill_value=np.nan)
+    median_runtime = runtime_df.groupby(['program', 'opt_level'])[runtime_col].median().unstack()
     median_runtime.columns = [f"{c}_median_time" for c in median_runtime.columns]
 
-    # Compute best opt level
+    # Compute best opt level (minimum median execution time)
     best_opt = median_runtime.idxmin(axis=1).apply(lambda x: x.split('_')[0])
     best_opt.name = 'best_opt'
 
-    # Process compile results
-    compile_pivot = compile_df.pivot(index='program', columns='opt_level', values='code_size')
-    compile_pivot.columns = [f"{c}_code_size" for c in compile_pivot.columns]
+    # Detect compile metrics column names
+    size_col = 'code_size_bytes' if 'code_size_bytes' in compile_df.columns else ('code_size' if 'code_size' in compile_df.columns else None)
+    time_col = 'compile_time_s' if 'compile_time_s' in compile_df.columns else ('compile_time' if 'compile_time' in compile_df.columns else None)
 
-    # Join everything
-    dataset = features_df.set_index('program').join([best_opt, median_runtime, compile_pivot]).reset_index()
+    dfs_to_join = [best_opt, median_runtime]
+
+    if size_col:
+        compile_df[size_col] = pd.to_numeric(compile_df[size_col], errors='coerce')
+        size_pivot = compile_df.pivot(index='program', columns='opt_level', values=size_col)
+        size_pivot.columns = [f"{c}_code_size" for c in size_pivot.columns]
+        dfs_to_join.append(size_pivot)
+
+    if time_col:
+        compile_df[time_col] = pd.to_numeric(compile_df[time_col], errors='coerce')
+        time_pivot = compile_df.pivot(index='program', columns='opt_level', values=time_col)
+        time_pivot.columns = [f"{c}_compile_time" for c in time_pivot.columns]
+        dfs_to_join.append(time_pivot)
+
+    # Join everything with features
+    dataset = features_df.set_index('program').join(dfs_to_join).reset_index()
     
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     dataset.to_csv(args.output, index=False)
     
-    logging.info(f"Dataset built and saved to {args.output}")
+    logger.info(f"Dataset built and saved to {args.output}")
+    logger.info(f"Dataset shape: {dataset.shape}")
     
     # Label distribution
     counts = dataset['best_opt'].value_counts()
-    logging.info(f"Label distribution:\n{counts}")
+    logger.info(f"Label distribution:\n{counts.to_string()}")
     
     for cls, count in counts.items():
         if count < 3:
-            logging.warning(f"Class imbalance: {cls} has only {count} samples.")
+            logger.warning(f"Class imbalance: {cls} has only {count} samples.")
 
 if __name__ == "__main__":
     main()

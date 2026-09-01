@@ -145,7 +145,7 @@ chmod +x setup_wsl.sh
 
 ```bash
 cd benchmarks
-wget https://web.cs.ucla.edu/~pouchet/software/polybench/download/polybench-c-4.2.1-beta.tar.gz
+wget https://www.cs.colostate.edu/~pouchet/software/polybench/download/polybench-c-3.2.tar.gz
 tar xzf polybench-c-4.2.1-beta.tar.gz
 mv polybench-c-4.2.1-beta polybench
 cd ..
