@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.env
+
+# LLVM build artifacts
+datasets/raw/*.o
+datasets/raw/*.bc
+datasets/raw/*.ll
+datasets/raw/ir/
+
+# Compiled benchmarks
+*.out
+benchmarks/**/*.exe
+*.exe
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Model checkpoints
+models/saved/*.pkl
