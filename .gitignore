@@ -27,3 +27,6 @@ Thumbs.db
 
 # Model checkpoints
 models/saved/*.pkl
+
+# Documentation
+docs/
