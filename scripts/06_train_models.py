@@ -125,11 +125,16 @@ def main():
 
         # Generate and save confusion matrix
         cm, fig = generate_confusion_matrix(y_true, y_pred, labels)
-        fig.savefig(plots_dir / f"confusion_matrix_{name.lower()}.png", dpi=300,
-                    bbox_inches='tight', facecolor='white')
-        import matplotlib.pyplot as plt
-        plt.close(fig)
-        logger.info(f"  Confusion matrix saved to plots/confusion_matrix_{name.lower()}.png")
+        if fig is not None:
+            try:
+                import matplotlib.pyplot as plt
+                fig.savefig(plots_dir / f"confusion_matrix_{name.lower()}.png", dpi=300,
+                            bbox_inches='tight', facecolor='white')
+                plt.close(fig)
+                logger.info(f"  Confusion matrix saved to plots/confusion_matrix_{name.lower()}.png")
+            except Exception as e:
+                logger.warning(f"  Could not save confusion matrix plot: {e}")
+
 
         # Train on full dataset and save model
         model.fit(X, y)

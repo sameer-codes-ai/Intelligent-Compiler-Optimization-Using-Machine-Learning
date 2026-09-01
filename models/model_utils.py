@@ -2,11 +2,9 @@
 import numpy as np
 import pandas as pd
 import pickle
-import matplotlib.pyplot as plt
-import seaborn as sns
-from typing import Tuple, Dict, Any, List
+from typing import Tuple, Dict, Any, List, Optional
 from sklearn.model_selection import LeaveOneOut
-from sklearn.metrics import accuracy_score, precision_recall_fscore_support, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.preprocessing import StandardScaler
 
 def run_loocv(model: Any, X: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
@@ -28,20 +26,28 @@ def run_loocv(model: Any, X: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.
 def compute_classification_metrics(y_true: np.ndarray, y_pred: np.ndarray, labels: List[str]) -> Dict[str, Any]:
     return classification_report(y_true, y_pred, labels=labels, output_dict=True, zero_division=0)
 
-def generate_confusion_matrix(y_true: np.ndarray, y_pred: np.ndarray, labels: List[str]) -> Tuple[np.ndarray, plt.Figure]:
+def generate_confusion_matrix(y_true: np.ndarray, y_pred: np.ndarray, labels: List[str]) -> Tuple[np.ndarray, Optional[Any]]:
     cm = confusion_matrix(y_true, y_pred, labels=labels)
-    fig, ax = plt.subplots(figsize=(8, 6))
-    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', xticklabels=labels, yticklabels=labels, ax=ax)
-    ax.set_xlabel('Predicted')
-    ax.set_ylabel('True')
-    ax.set_title('Confusion Matrix')
-    return cm, fig
+    try:
+        import matplotlib.pyplot as plt
+        import seaborn as sns
+        fig, ax = plt.subplots(figsize=(8, 6))
+        sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', xticklabels=labels, yticklabels=labels, ax=ax)
+        ax.set_xlabel('Predicted')
+        ax.set_ylabel('True')
+        ax.set_title('Confusion Matrix')
+        return cm, fig
+    except ImportError:
+        return cm, None
 
 def get_feature_importance(model: Any, feature_names: List[str]) -> pd.DataFrame:
     if hasattr(model, 'get_feature_importances'):
         return model.get_feature_importances(feature_names)
     elif hasattr(model, 'feature_importances_'):
         importances = model.feature_importances_
+        return pd.DataFrame({'feature': feature_names, 'importance': importances}).sort_values(by='importance', ascending=False)
+    elif hasattr(model, 'model') and hasattr(model.model, 'feature_importances_'):
+        importances = model.model.feature_importances_
         return pd.DataFrame({'feature': feature_names, 'importance': importances}).sort_values(by='importance', ascending=False)
     else:
         return pd.DataFrame({'feature': feature_names, 'importance': [0.0]*len(feature_names)})

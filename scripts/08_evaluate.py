@@ -23,6 +23,8 @@ from evaluation.metrics import (
     compute_geomean_speedup
 )
 from evaluation.statistical_tests import wilcoxon_test, bootstrap_ci, cohens_d
+from evaluation.ablation import run_ablation
+
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -206,6 +208,22 @@ def main():
     comp_df.to_csv(comp_path, index=False)
     logger.info(f"\n\nPerformance comparison saved to {comp_path}")
     logger.info(f"\n{comp_df.to_string(index=False)}")
+
+    # =============================================================
+    # 6. Feature Ablation Study
+    # =============================================================
+    logger.info("\n" + "=" * 60)
+    logger.info("FEATURE ABLATION STUDY")
+    logger.info("=" * 60)
+    try:
+        abl_df = run_ablation(df)
+        abl_path = f"{args.output_dir}/ablation_results.csv"
+        abl_df.to_csv(abl_path, index=False)
+        logger.info(f"Ablation results saved to {abl_path}")
+        logger.info(f"\n{abl_df.to_string(index=False)}")
+    except Exception as e:
+        logger.warning(f"Ablation study failed: {e}")
+
 
 
 if __name__ == "__main__":
