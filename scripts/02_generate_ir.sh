@@ -50,19 +50,21 @@ for src_file in "${BENCHMARK_FILES[@]}"; do
     
     out_ll="$IR_DIR/${program_name}.ll"
     
-    # Generate unoptimized LLVM IR
-    # We use -O0 to capture the inherent program structure before any optimization
+    # Generate unoptimized LLVM IR for the benchmark kernel
+    # We compile the single benchmark source file with header includes
     if clang -S -emit-llvm -O0 \
         -I"$UTILS_DIR" -I"$src_dir" \
         -DSTANDARD_DATASET \
-        "$src_file" "$UTILS_DIR/polybench.c" \
+        "$src_file" \
         -o "$out_ll" 2>/dev/null; then
         
         ir_lines=$(wc -l < "$out_ll")
         echo "[$COUNT/$TOTAL] $program_name -> $ir_lines lines"
         SUCCESS=$((SUCCESS + 1))
     else
+        # If there's an error, print clang output for debugging
         echo "[$COUNT/$TOTAL] FAILED: $program_name"
+        clang -S -emit-llvm -O0 -I"$UTILS_DIR" -I"$src_dir" -DSTANDARD_DATASET "$src_file" -o "$out_ll" || true
         FAILED=$((FAILED + 1))
     fi
 done
