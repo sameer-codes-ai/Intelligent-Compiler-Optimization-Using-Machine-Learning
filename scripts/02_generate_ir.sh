@@ -17,7 +17,9 @@ if [ ! -d "$BENCHMARK_DIR" ]; then
 fi
 
 UTILS_DIR="$BENCHMARK_DIR/utilities"
-IR_DIR="$PROJECT_DIR/datasets/raw/ir"
+IR_DIR="${BENCHMARK_OUTPUT_DIR:-$PROJECT_DIR/datasets/raw}/ir"
+DATASET_SIZE="${BENCHMARK_DATASET_SIZE:-STANDARD_DATASET}"
+EXCLUDED="${BENCHMARK_EXCLUDE:-}"
 
 mkdir -p "$IR_DIR"
 
@@ -45,6 +47,9 @@ echo ""
 
 for src_file in "${BENCHMARK_FILES[@]}"; do
     program_name=$(basename "$src_file" .c)
+    if [[ ",$EXCLUDED," == *",$program_name,"* ]]; then
+        continue
+    fi
     src_dir=$(dirname "$src_file")
     COUNT=$((COUNT + 1))
     
@@ -54,7 +59,7 @@ for src_file in "${BENCHMARK_FILES[@]}"; do
     # We compile the single benchmark source file with header includes
     if clang -S -emit-llvm -O0 \
         -I"$UTILS_DIR" -I"$src_dir" \
-        -DSTANDARD_DATASET \
+        "-D$DATASET_SIZE=" \
         "$src_file" \
         -o "$out_ll" 2>/dev/null; then
         
@@ -64,7 +69,7 @@ for src_file in "${BENCHMARK_FILES[@]}"; do
     else
         # If there's an error, print clang output for debugging
         echo "[$COUNT/$TOTAL] FAILED: $program_name"
-        clang -S -emit-llvm -O0 -I"$UTILS_DIR" -I"$src_dir" -DSTANDARD_DATASET "$src_file" -o "$out_ll" || true
+        clang -S -emit-llvm -O0 -I"$UTILS_DIR" -I"$src_dir" "-D$DATASET_SIZE=" "$src_file" -o "$out_ll" || true
         FAILED=$((FAILED + 1))
     fi
 done
@@ -73,8 +78,9 @@ echo ""
 echo "============================================"
 echo "LLVM IR generation completed!"
 echo "Output directory: $IR_DIR/"
-echo "Success: $SUCCESS / $TOTAL"
+echo "Success: $SUCCESS / $COUNT"
 if [ "$FAILED" -gt 0 ]; then
     echo "Failed: $FAILED"
+    exit 1
 fi
 echo "============================================"

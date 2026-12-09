@@ -1,0 +1,12 @@
+Analysis inputs: checked-in datasets/dataset.csv and datasets/raw/*.csv
+Benchmark suite bundled with the input: PolyBench/C 3.2
+Original measurement compiler and host: unrecorded in the timing archive
+Analysis configuration: leave-one-program-out, all 26 registered features, seed 42
+Analysis environment: Ubuntu on WSL2, Python 3.14.4
+NumPy 2.5.2
+pandas 3.0.5
+scikit-learn 1.9.0
+XGBoost 3.4.1
+SciPy 1.18.1
+Matplotlib 3.11.1
+Seaborn 0.13.2

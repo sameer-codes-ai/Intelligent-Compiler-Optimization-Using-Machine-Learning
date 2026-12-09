@@ -1,5 +1,5 @@
-Model,Accuracy,Macro_Precision,Macro_Recall,Macro_F1,Weighted_F1
-Majority,0.3667,0.0917,0.25,0.1341,0.1967
-DecisionTree,0.2,0.1549,0.16,0.1539,0.1932
-RandomForest,0.3,0.2229,0.2367,0.2286,0.2886
-XGBoost,0.2,0.1479,0.16,0.1537,0.1918
+Model,Backend,Accuracy,Macro_Precision,Macro_Recall,Macro_F1,Weighted_F1
+Majority,MajorityBaselineClassifier,0.3667,0.0917,0.25,0.1341,0.1967
+DecisionTree,DecisionTreeClassifier,0.2333,0.1607,0.1929,0.1677,0.2038
+RandomForest,RandomForestClassifier,0.2333,0.175,0.1742,0.1742,0.2344
+XGBoost,XGBClassifier,0.1333,0.0833,0.101,0.0911,0.1209

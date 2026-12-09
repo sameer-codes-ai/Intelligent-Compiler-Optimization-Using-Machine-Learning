@@ -24,6 +24,7 @@ from models.baseline_model import MajorityBaselineClassifier
 from models.decision_tree import DecisionTreeWrapper
 from models.random_forest import RandomForestWrapper
 from models.xgboost_model import XGBoostWrapper
+from feature_extraction.feature_definitions import FEATURE_NAMES
 from models.model_utils import (
     run_loocv, compute_classification_metrics, generate_confusion_matrix,
     get_feature_importance, save_model
@@ -45,6 +46,7 @@ def main():
                         help="Directory for output files")
     parser.add_argument("--model-dir", default="models/saved",
                         help="Directory to save trained models")
+    parser.add_argument("--plots-dir", default="plots")
     args = parser.parse_args()
 
     # Load dataset
@@ -55,14 +57,14 @@ def main():
         logger.error(f"Dataset not found: {args.dataset}")
         sys.exit(1)
 
-    # Separate features from metadata/labels
-    exclude_cols = {'program', 'best_opt'}
-    time_size_cols = {c for c in df.columns if c.endswith('_time') or c.endswith('_size')
-                      or c.endswith('_median_time') or c.endswith('_code_size')}
-    exclude_cols.update(time_size_cols)
-
-    feature_cols = [c for c in df.columns if c not in exclude_cols]
-    X = df[feature_cols].values.astype(np.float64)
+    required = {'program', 'best_opt', *FEATURE_NAMES}
+    missing = required.difference(df.columns)
+    if missing:
+        parser.error(f"Dataset is missing columns: {', '.join(sorted(missing))}")
+    if len(df) < 2 or df['program'].isna().any() or df['program'].duplicated().any():
+        parser.error("Expected one row per program and at least two programs.")
+    feature_cols = list(FEATURE_NAMES)
+    X = df[feature_cols].to_numpy(dtype=np.float64)
     y = df['best_opt'].values
     labels = sorted(list(set(y)))
 
@@ -82,10 +84,11 @@ def main():
     # Setup output directories
     Path(args.output_dir).mkdir(parents=True, exist_ok=True)
     Path(args.model_dir).mkdir(parents=True, exist_ok=True)
-    plots_dir = Path("plots")
+    plots_dir = Path(args.plots_dir)
     plots_dir.mkdir(parents=True, exist_ok=True)
 
     results = []
+    held_out = []
 
     for name, model in models.items():
         logger.info(f"\n{'='*50}")
@@ -94,6 +97,10 @@ def main():
 
         # Run Leave-One-Out Cross-Validation
         y_pred, y_true, acc = run_loocv(model, X, y)
+        held_out.append(pd.DataFrame({
+            'program': df['program'], 'model': name, 'best_opt': y_true,
+            'predicted_opt': y_pred, 'prediction_source': 'LOOCV',
+        }))
 
         # Compute full classification metrics
         metrics = compute_classification_metrics(y_true, y_pred, labels)
@@ -101,6 +108,7 @@ def main():
         # Extract per-model results
         result_row = {
             'Model': name,
+            'Backend': type(getattr(model, 'model', model)).__name__,
             'Accuracy': round(acc, 4),
             'Macro_Precision': round(metrics.get('macro avg', {}).get('precision', 0), 4),
             'Macro_Recall': round(metrics.get('macro avg', {}).get('recall', 0), 4),
@@ -138,6 +146,7 @@ def main():
 
         # Train on full dataset and save model
         model.fit(X, y)
+        model.feature_names_ = tuple(feature_cols)
         model_path = f"{args.model_dir}/{name.lower()}_model.pkl"
         save_model(model, model_path)
         logger.info(f"  Model saved to {model_path}")
@@ -162,6 +171,9 @@ def main():
     # Save comparison table
     res_df = pd.DataFrame(results)
     res_df.to_csv(f"{args.output_dir}/model_comparison.csv", index=False)
+    pd.concat(held_out, ignore_index=True).to_csv(
+        Path(args.output_dir) / 'held_out_predictions.csv', index=False
+    )
 
     logger.info(f"\n{'='*60}")
     logger.info("MODEL COMPARISON SUMMARY")

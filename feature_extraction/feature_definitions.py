@@ -53,3 +53,5 @@ ALL_FEATURES: List[FeatureDefinition] = [
     FeatureDefinition("avg_args_per_func", FeatureCategory.DERIVED, "Mean function argument count", "Total args / num_functions"),
     FeatureDefinition("inst_per_func", FeatureCategory.DERIVED, "Instructions per function", "num_instructions / num_functions"),
 ]
+
+FEATURE_NAMES = tuple(feature.name for feature in ALL_FEATURES)

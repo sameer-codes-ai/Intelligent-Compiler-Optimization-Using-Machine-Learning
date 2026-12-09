@@ -19,6 +19,7 @@ class XGBoostWrapper:
                 max_depth=max_depth,
                 learning_rate=learning_rate,
                 random_state=random_state,
+                n_jobs=1,
                 eval_metric='mlogloss'
             )
         else:

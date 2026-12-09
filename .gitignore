@@ -13,6 +13,7 @@ datasets/raw/*.ll
 datasets/raw/ir/
 
 # Compiled benchmarks
+build/
 *.out
 benchmarks/**/*.exe
 *.exe
@@ -30,3 +31,4 @@ models/saved/*.pkl
 
 # Documentation
 docs/
+paper/

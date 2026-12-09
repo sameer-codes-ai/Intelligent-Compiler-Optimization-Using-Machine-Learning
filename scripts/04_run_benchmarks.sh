@@ -1,81 +1,82 @@
 #!/bin/bash
 set -euo pipefail
 
-# Run all compiled benchmarks and measure execution time
-# Each benchmark is run multiple times for statistical reliability
-
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-DATASET_DIR="$PROJECT_DIR/datasets/raw"
+DATASET_DIR="${BENCHMARK_OUTPUT_DIR:-$PROJECT_DIR/datasets/raw}"
 BIN_DIR="$DATASET_DIR/binaries"
+COMPILE_RESULTS="$DATASET_DIR/compile_results.csv"
 RESULTS_FILE="$DATASET_DIR/runtime_results.csv"
+NUM_RUNS=${BENCHMARK_RUNS:-10}
+RUN_TIMEOUT=${BENCHMARK_TIMEOUT:-60}
+LEVELS=(O0 O1 O2 O3)
 
-NUM_WARMUP=1
-NUM_RUNS=10
-
-if [ ! -d "$BIN_DIR" ]; then
-    echo "ERROR: Binary directory $BIN_DIR not found."
-    echo "Run 01_compile_baselines.sh first."
+if [[ ! "$NUM_RUNS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "ERROR: BENCHMARK_RUNS must be a positive integer." >&2
+    exit 1
+fi
+if [ ! -s "$COMPILE_RESULTS" ]; then
+    echo "ERROR: No compilation records. Run 01_compile_baselines.sh first." >&2
+    exit 1
+fi
+if [ -f "$DATASET_DIR/environment.txt" ] && ! grep -qx 'compile_complete=1' "$DATASET_DIR/environment.txt"; then
+    echo "ERROR: The compilation stage did not complete successfully." >&2
     exit 1
 fi
 
-echo "program,opt_level,run,runtime_s" > "$RESULTS_FILE"
-
-mapfile -t BINARIES < <(find "$BIN_DIR" -type f -executable | sort)
-TOTAL=${#BINARIES[@]}
-if [ "$TOTAL" -eq 0 ]; then
-    echo "ERROR: No executable binaries found in $BIN_DIR"
+if [ -f "$DATASET_DIR/environment.txt" ] && grep -qx 'verify_output=1' "$DATASET_DIR/environment.txt"; then
+    checks="$DATASET_DIR/output_checks.csv"
+    if [ ! -s "$checks" ]; then
+        echo "ERROR: No output verification results. Run 01_compile_baselines.sh first." >&2
+        exit 1
+    fi
+    if ! grep -qx 'skip_invalid_output=1' "$DATASET_DIR/environment.txt" &&
+       awk -F, 'NR > 1 && $3 != "pass" {failed=1} END {exit !failed}' "$checks"; then
+        echo "ERROR: Output verification failed. See $checks." >&2
+        exit 1
+    fi
+    mapfile -t programs < <(awk -F, 'NR > 1 {count[$1]++; if ($3 == "pass") pass[$1]++}
+        END {for (name in count) if (count[name] == 4 && pass[name] == 4) print name}' "$checks" | sort)
+else
+    mapfile -t programs < <(awk -F, 'NR > 1 {count[$1]++}
+        END {for (name in count) if (count[name] == 4) print name}' "$COMPILE_RESULTS" | sort)
+fi
+if [ "${#programs[@]}" -eq 0 ]; then
+    echo "ERROR: No programs with four eligible optimization levels." >&2
     exit 1
 fi
 
-COUNT=0
+temporary_results=$(mktemp "$DATASET_DIR/runtime_results.XXXXXX")
+trap 'rm -f "$temporary_results"' EXIT
+echo "program,opt_level,run,runtime_s" > "$temporary_results"
+echo "Timing ${#programs[@]} programs at four levels with $NUM_RUNS measured runs each."
 
-echo "Running $TOTAL binaries ($NUM_WARMUP warmup + $NUM_RUNS measured runs each)..."
-echo ""
-
-for binary in "${BINARIES[@]}"; do
-    bin_name=$(basename "$binary")
-    # Parse program name and opt level from filename (e.g., gemm_O3 -> program=gemm, opt_level=O3)
-    program_name=$(echo "$bin_name" | sed -E 's/_O[0-3]$//')
-    opt_level=$(echo "$bin_name" | grep -oE 'O[0-3]$' || echo "unknown")
-    COUNT=$((COUNT + 1))
-    
-    echo "[$COUNT/$TOTAL] $program_name (-$opt_level)..."
-    
-    # Warmup runs (discard output)
-    for ((w=1; w<=NUM_WARMUP; w++)); do
-        timeout 60 "$binary" > /dev/null 2>&1 || true
-    done
-    
-    # Measured runs
-    # PolyBench with -DPOLYBENCH_TIME prints execution time to stderr
-    for ((r=1; r<=NUM_RUNS; r++)); do
-        # PolyBench prints timing to stdout/stderr in format: X.XXXXXX
-        runtime=$(timeout 60 "$binary" 2>&1 | grep -oE '^[0-9]+\.[0-9]+' | head -1 || echo "")
-        
-        if [ -z "$runtime" ]; then
-            # Fallback: use /usr/bin/time
-            time_file=$(mktemp)
-            /usr/bin/time -f "%e" -o "$time_file" timeout 60 "$binary" > /dev/null 2>&1 || true
-            runtime=$(cat "$time_file" | tr -d '[:space:]' || echo "FAILED")
-            rm -f "$time_file"
+for program in "${programs[@]}"; do
+    echo "  $program"
+    for level in "${LEVELS[@]}"; do
+        if ! timeout "$RUN_TIMEOUT" "$BIN_DIR/${program}_${level}" >/dev/null; then
+            echo "ERROR: Warm-up failed for $program -$level." >&2
+            exit 1
         fi
-        
-        if [ -z "$runtime" ] || [ "$runtime" = "FAILED" ]; then
-            runtime="0.0"
-        fi
-        
-        echo "$program_name,$opt_level,$r,$runtime" >> "$RESULTS_FILE"
     done
-    
-    echo "  Done"
+    for ((run=1; run<=NUM_RUNS; run++)); do
+        # Rotate execution order between rounds to balance run-position effects.
+        for ((position=0; position<4; position++)); do
+            level=${LEVELS[$(((run - 1 + position) % 4))]}
+            if ! runtime=$(timeout "$RUN_TIMEOUT" "$BIN_DIR/${program}_${level}"); then
+                echo "ERROR: $program -$level failed or timed out on run $run." >&2
+                exit 1
+            fi
+            if [[ ! "$runtime" =~ ^[0-9]+\.[0-9]+$ || ! "$runtime" =~ [1-9] ]]; then
+                echo "ERROR: Invalid PolyBench kernel timing for $program -$level on run $run." >&2
+                exit 1
+            fi
+            echo "$program,$level,$run,$runtime" >> "$temporary_results"
+        done
+    done
 done
 
-echo ""
-echo "============================================"
-echo "Benchmark execution completed!"
-echo "Results: $RESULTS_FILE"
-echo "Warmup runs: $NUM_WARMUP"
-echo "Measured runs: $NUM_RUNS"
-echo "Total binaries: $TOTAL"
-echo "============================================"
+mv "$temporary_results" "$RESULTS_FILE"
+printf 'warmups_per_binary=1\nmeasured_runs_per_binary=%s\ntiming_method=polybench_kernel\n' \
+    "$NUM_RUNS" >> "$DATASET_DIR/environment.txt"
+echo "Runtime measurements saved to $RESULTS_FILE"

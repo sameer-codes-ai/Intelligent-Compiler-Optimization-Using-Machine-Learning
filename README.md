@@ -66,7 +66,7 @@ This project implements a lightweight ML-based framework that:
 | ML              | scikit-learn, XGBoost   |
 | Data            | Pandas, NumPy           |
 | Visualization   | Matplotlib, Seaborn     |
-| Benchmarks      | PolyBench/C 4.2.1       |
+| Benchmarks      | PolyBench/C 3.2         |
 | OS              | Linux / WSL             |
 
 ## Project Structure
@@ -77,7 +77,7 @@ This project implements a lightweight ML-based framework that:
 ├── setup_wsl.sh                   # WSL/LLVM environment setup
 │
 ├── benchmarks/
-│   └── polybench/                 # PolyBench/C 4.2.1 (30 benchmarks)
+│   └── polybench/                 # PolyBench/C 3.2 (30 benchmarks)
 │
 ├── feature_extraction/            # LLVM IR feature extraction module
 │   ├── feature_definitions.py     # 26 feature definitions
@@ -103,14 +103,14 @@ This project implements a lightweight ML-based framework that:
 │   ├── 04_run_benchmarks.sh       # Run & measure performance
 │   ├── 05_build_dataset.py        # Combine features + measurements
 │   ├── 06_train_models.py         # Train & evaluate ML models
-│   ├── 07_predict_and_compile.py  # End-to-end prediction
+│   ├── 07_predict_and_compile.py  # Held-out export or source-to-binary prediction
 │   ├── 08_evaluate.py             # Full evaluation + statistics
 │   └── 09_generate_plots.py       # Generate paper figures
 │
 ├── datasets/                      # Generated data
 │   ├── raw/                       # Raw benchmark outputs
 │   ├── features.csv               # Extracted features
-│   ├── measurements.csv           # Runtime measurements
+│   ├── raw/runtime_results.csv    # Runtime measurements
 │   └── dataset.csv                # Final labeled dataset
 │
 ├── results/                       # Evaluation results
@@ -134,53 +134,48 @@ This project implements a lightweight ML-based framework that:
 wsl
 
 # Navigate to project
-cd /mnt/c/Users/s/Desktop/"A Machine Learning-Based Approach for Adaptive Selection of Compiler Optimization Passes"
+cd "/mnt/c/Users/s/CODING JOURNEY/A Machine Learning-Based Approach for Adaptive Selection of Compiler Optimization Passes"
 
 # Run setup
-chmod +x setup_wsl.sh
-./setup_wsl.sh
+bash setup_wsl.sh
+source .venv/bin/activate
 ```
 
-### 2. Download PolyBench/C
+### 2. Run the pipeline
+
+The repository includes PolyBench/C 3.2. Run stages 06 through 09 on the checked-in dataset, or use the commands below to keep a fresh experiment in `build/`.
 
 ```bash
-cd benchmarks
-wget https://www.cs.colostate.edu/~pouchet/software/polybench/download/polybench-c-3.2.tar.gz
-tar xzf polybench-c-3.2.tar.gz
-mv polybench-c-3.2 polybench
-cd ..
-```
-
-### 3. Run the Pipeline
-
-```bash
-# Step 1: Compile baselines (O0/O1/O2/O3)
+export BENCHMARK_OUTPUT_DIR="$PWD/build/baselines"
+export BENCHMARK_VERIFY_OUTPUT=1
+export BENCHMARK_SKIP_INVALID=1
 bash scripts/01_compile_baselines.sh
-
-# Step 2: Generate LLVM IR
 bash scripts/02_generate_ir.sh
-
-# Step 3: Extract features from IR
-python3 scripts/03_extract_features.py
-
-# Step 4: Run benchmarks (10 runs each)
+python3 scripts/03_extract_features.py --ir-dir "$BENCHMARK_OUTPUT_DIR/ir" --output build/features.csv
 bash scripts/04_run_benchmarks.sh
-
-# Step 5: Build combined dataset
-python3 scripts/05_build_dataset.py
-
-# Step 6: Train ML models (LOOCV)
-python3 scripts/06_train_models.py
-
-# Step 7: Run prediction pipeline
-python3 scripts/07_predict_and_compile.py
-
-# Step 8: Full evaluation
-python3 scripts/08_evaluate.py
-
-# Step 9: Generate plots
-python3 scripts/09_generate_plots.py
+python3 scripts/05_build_dataset.py --features build/features.csv \
+  --runtime "$BENCHMARK_OUTPUT_DIR/runtime_results.csv" \
+  --compile "$BENCHMARK_OUTPUT_DIR/compile_results.csv" --output build/dataset.csv
+python3 scripts/06_train_models.py --dataset build/dataset.csv \
+  --output-dir build/results --model-dir build/models --plots-dir build/plots
+python3 scripts/07_predict_and_compile.py --dataset build/dataset.csv \
+  --fold-predictions build/results/held_out_predictions.csv --output build/results/ml_predictions.csv
+python3 scripts/08_evaluate.py --dataset build/dataset.csv \
+  --fold-predictions build/results/held_out_predictions.csv \
+  --predictions build/results/ml_predictions.csv --output-dir build/results
+python3 scripts/09_generate_plots.py --dataset build/dataset.csv \
+  --predictions build/results/ml_predictions.csv --importance build/results/randomforest_feature_importance.csv \
+  --ablation build/results/ablation_results.csv --outdir build/plots
 ```
+
+### 3. Compile a new program
+
+```bash
+python3 scripts/07_predict_and_compile.py --source path/to/program.c \
+  --model build/models/randomforest_model.pkl --binary build/program
+```
+
+The command generates unoptimized IR, predicts a level, compiles, runs one warm-up and ten measured runs, then writes `build/program.csv`. The CSV records runtime, executable size, compile time, IR generation time, feature extraction time, model loading time, and inference time. C++ sources use `clang++`. Repeat `--compile-arg=FLAG` or `--link-arg=FLAG` to pass flags and `--extra-source` to add support files. Use `--polybench-time` to record PolyBench kernel timing. Use a locally trained checkpoint and fresh binary and report paths for each run.
 
 ## Features Extracted (26)
 
@@ -202,26 +197,22 @@ python3 scripts/09_generate_plots.py
 
 Evaluation uses **Leave-One-Out Cross-Validation** (appropriate for n=30 samples).
 
-## Benchmarks: PolyBench/C 4.2.1
+## Benchmarks
 
-30 benchmarks across 6 categories:
-
-| Category | Count | Benchmarks |
-|----------|-------|------------|
-| Linear Algebra BLAS | 7 | gemm, gemver, gesummv, symm, syr2k, syrk, trmm |
-| Linear Algebra Kernels | 6 | 2mm, 3mm, atax, bicg, doitgen, mvt |
-| Linear Algebra Solvers | 6 | cholesky, durbin, gramschmidt, lu, ludcmp, trisolv |
-| Stencils | 6 | adi, fdtd-2d, heat-3d, jacobi-1d, jacobi-2d, seidel-2d |
-| Medley | 3 | deriche, floyd-warshall, nussinov |
-| Datamining | 2 | correlation, covariance |
+The 30 C programs in the bundled PolyBench/C 3.2 tree constitute the evaluation set. See the [dataset](datasets/dataset.csv) for the exact program list and the [release notes](benchmarks/polybench/README) for the suite version.
 
 ## Reproducibility
 
-- **Random seed**: 42 (configurable via `--seed`)
-- **LLVM version**: Ubuntu apt package (14+)
-- **Python**: 3.10+
-- **Measurements**: 10 runs per benchmark per optimization level
-- All scripts are deterministic and idempotent
+- The ML and bootstrap seed defaults to 42. Pass the same `--seed` to stages 06 and 08 to change it.
+- The benchmark runner rotates optimization-level order over ten measured runs per level after one warm-up. A failed execution or invalid timer output aborts the run. Compiler, CPU, OS, dataset preset, and run count are recorded in `environment.txt`.
+- With output verification enabled, the compile stage compares the printed result arrays from each level with those from `-O0`.
+- The archived dataset contains all 30 programs. The verified workflow above checks every level and times only programs with four matching, finite outputs. It records every failed check in `output_checks.csv`. The bundled Cholesky kernel, for example, has a singular input and produces non-finite values even at `-O0`. Omit `BENCHMARK_SKIP_INVALID` to make any failed output check stop the experiment.
+- Runtime tables use held-out predictions. Compile time and executable size in the evaluation are baseline lookups. Source mode measures the cost of the prediction workflow directly.
+- See the [paper](paper/paper.tex), [literature matrix](paper/literature_matrix.md), [paired runtime comparisons](results/paired_comparisons.csv), and [sensitivity analysis](results/sensitivity_analysis.csv) for findings and limitations. The small-input run has its own [output checks](results/small_input_output_checks.csv), [environment record](results/small_input_environment.txt), [model metrics](results/small_input_model_comparison.csv), and [paired runtime comparisons](results/small_input_paired_comparisons.csv).
+- To repeat the sensitivity analysis, filter a copy of the archived dataset by removing `cholesky` or the six programs marked non-finite in the small-input output checks. Run stages 06 through 08 on the filtered copy to generate its held-out predictions and comparisons.
+- The [standard-input output checks](results/standard_input_output_checks.csv) identify the same six programs. See the [standard-input environment](results/standard_input_environment.txt), [model metrics](results/standard_input_model_comparison.csv), and [paired runtime comparisons](results/standard_input_paired_comparisons.csv). The [small-input dataset](datasets/reproduction/small/dataset.csv) and [standard-input dataset](datasets/reproduction/standard/dataset.csv) each have 960 raw timings alongside them.
+
+To rebuild the paper after regenerating the checked-in plots, run `cd paper && tectonic paper.tex` or use your LaTeX distribution with BibTeX.
 
 ## License
 

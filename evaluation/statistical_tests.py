@@ -12,8 +12,9 @@ def wilcoxon_test(baseline_times: np.ndarray, ml_times: np.ndarray) -> Tuple[flo
 def paired_ttest(baseline_times: np.ndarray, ml_times: np.ndarray) -> Tuple[float, float]:
     return stats.ttest_rel(baseline_times, ml_times)
 
-def bootstrap_ci(data: np.ndarray, n_bootstrap: int = 10000, ci: float = 0.95) -> Tuple[float, float]:
-    bootstrapped_means = [np.mean(np.random.choice(data, size=len(data), replace=True)) for _ in range(n_bootstrap)]
+def bootstrap_ci(data: np.ndarray, n_bootstrap: int = 10000, ci: float = 0.95, *, seed: int = 42) -> Tuple[float, float]:
+    rng = np.random.default_rng(seed)
+    bootstrapped_means = rng.choice(data, size=(n_bootstrap, len(data)), replace=True).mean(axis=1)
     lower_bound = np.percentile(bootstrapped_means, (1 - ci) / 2 * 100)
     upper_bound = np.percentile(bootstrapped_means, (1 + ci) / 2 * 100)
     return lower_bound, upper_bound

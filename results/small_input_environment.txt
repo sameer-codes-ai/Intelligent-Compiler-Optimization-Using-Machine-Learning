@@ -1,0 +1,18 @@
+benchmark_suite=PolyBench/C 3.2
+dataset_preset=SMALL_DATASET
+excluded_programs=
+verify_output=1
+skip_invalid_output=1
+compile_flags=-DPOLYBENCH_TIME -DSMALL_DATASET= -lm
+started_utc=2026-12-08T17:45:29Z
+Ubuntu clang version 21.1.8 (6ubuntu1)
+Target: x86_64-pc-linux-gnu
+Thread model: posix
+InstalledDir: /usr/lib/llvm-21/bin
+Linux 6.18.58.1-microsoft-standard-WSL2
+Model name:                              Intel(R) Core(TM) 7 150U
+compile_complete=1
+output_check_failures=24
+warmups_per_binary=1
+measured_runs_per_binary=10
+timing_method=polybench_kernel

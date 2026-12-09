@@ -17,9 +17,9 @@ Usage:
 import argparse
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
 import matplotlib
 matplotlib.use('Agg')  # Non-interactive backend
+import matplotlib.pyplot as plt
 import seaborn as sns
 from pathlib import Path
 import logging
@@ -88,7 +88,7 @@ def plot_confusion_matrix(model_name: str, outdir: str) -> None:
     """Figure 2: Confusion matrix heatmap for best model."""
     # This is generated during training (06_train_models.py)
     # Check if it already exists
-    path = f"plots/confusion_matrix_{model_name.lower()}.png"
+    path = Path(outdir) / f"confusion_matrix_{model_name.lower()}.png"
     if Path(path).exists():
         logger.info(f"  Confusion matrix already exists: {path}")
     else:
@@ -158,6 +158,9 @@ def plot_per_program_heatmap(predictions_path: str, outdir: str) -> None:
             time_cols.append(col)
             col_labels.append(opt)
 
+    if 'ml_selected_time' in df.columns:
+        time_cols.append('ml_selected_time')
+        col_labels.append('ML (held out)')
     if not time_cols or 'program' not in df.columns:
         logger.warning("  Skipped: required columns not found")
         return
@@ -240,7 +243,8 @@ def plot_runtime_boxplot(predictions_path: str, outdir: str) -> None:
     palette = {k: COLORS.get(k, 'gray') for k in combined['Method'].unique()}
 
     fig, ax = plt.subplots(figsize=(10, 6))
-    sns.boxplot(data=combined, x='Method', y='Runtime (s)', palette=palette, ax=ax)
+    sns.boxplot(data=combined, x='Method', y='Runtime (s)', hue='Method',
+                palette=palette, legend=False, ax=ax)
     ax.set_title('Runtime Distribution by Optimization Approach')
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)

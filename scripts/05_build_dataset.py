@@ -45,10 +45,15 @@ def main():
         sys.exit(1)
         
     runtime_df[runtime_col] = pd.to_numeric(runtime_df[runtime_col], errors='coerce')
-    runtime_df = runtime_df.dropna(subset=[runtime_col])
+    if not np.isfinite(runtime_df[runtime_col]).all() or runtime_df[runtime_col].le(0).any():
+        parser.error("Runtime measurements must be finite and positive.")
+    if 'run' in runtime_df and runtime_df.duplicated(['program', 'opt_level', 'run']).any():
+        parser.error("Duplicate program, optimization level, and run in timing measurements.")
 
     # Compute median runtime per program and opt_level
     median_runtime = runtime_df.groupby(['program', 'opt_level'])[runtime_col].median().unstack()
+    if set(median_runtime.columns) != {'O0', 'O1', 'O2', 'O3'} or median_runtime.isna().any().any():
+        parser.error("Each benchmark needs runtime measurements at all four levels.")
     median_runtime.columns = [f"{c}_median_time" for c in median_runtime.columns]
 
     # Compute best opt level (minimum median execution time)

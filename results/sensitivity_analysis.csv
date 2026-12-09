@@ -1,0 +1,17 @@
+Cohort,Model,Programs,LOOCV_Accuracy,Fixed_Level,Geomean_Speedup,Speedup_CI_Low_95,Speedup_CI_High_95,Wilcoxon_p_unadjusted,Faster,Tied,Slower
+Archive without Cholesky,Majority,29,0,O0,2.2947553,1.8174308,2.8886527,4.1335821e-05,25,0,4
+Archive without Cholesky,Majority,29,0,O1,1.0167253,0.95785393,1.0810532,0.17123879,8,10,11
+Archive without Cholesky,Majority,29,0,O2,0.89688625,0.82790103,0.95892998,0.0050620321,0,19,10
+Archive without Cholesky,Majority,29,0,O3,0.92886099,0.88545815,0.97469996,0.1055598,8,0,21
+Archive without Cholesky,RandomForest,29,0.17241379,O0,2.2890914,1.7959095,2.9083349,5.3361058e-05,25,0,4
+Archive without Cholesky,RandomForest,29,0.17241379,O1,1.0142158,0.95777224,1.0777921,0.31438933,9,10,10
+Archive without Cholesky,RandomForest,29,0.17241379,O2,0.89467256,0.81730557,0.96527346,0.45488884,8,8,13
+Archive without Cholesky,RandomForest,29,0.17241379,O3,0.92656838,0.87542816,0.97415815,0.18408369,7,11,11
+Archive filtered by small-input output checks,Majority,24,0.375,O0,2.4410241,1.8836058,3.2093884,0.0001270771,22,0,2
+Archive filtered by small-input output checks,Majority,24,0.375,O1,1.1565091,1.0420644,1.2873084,0.60331142,16,0,8
+Archive filtered by small-input output checks,Majority,24,0.375,O2,1,1,1,1,0,24,0
+Archive filtered by small-input output checks,Majority,24,0.375,O3,1.0555993,0.9617166,1.1753043,0.94410717,12,0,12
+Archive filtered by small-input output checks,RandomForest,24,0.25,O0,2.2703129,1.6803737,3.0910775,0.0021269365,19,1,4
+Archive filtered by small-input output checks,RandomForest,24,0.25,O1,1.0756295,0.96452837,1.1982763,0.90390763,11,5,8
+Archive filtered by small-input output checks,RandomForest,24,0.25,O2,0.93006576,0.84020142,1.0100026,0.63787018,6,12,6
+Archive filtered by small-input output checks,RandomForest,24,0.25,O3,0.98177681,0.90384464,1.0706403,0.42042647,8,6,10

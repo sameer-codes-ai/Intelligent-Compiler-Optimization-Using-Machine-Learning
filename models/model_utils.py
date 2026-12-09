@@ -7,13 +7,19 @@ from sklearn.model_selection import LeaveOneOut
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.preprocessing import StandardScaler
 
-def run_loocv(model: Any, X: np.ndarray, y: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
+def run_loocv(model: Any, X: np.ndarray, y: np.ndarray, *, top_k: Optional[int] = None) -> Tuple[np.ndarray, np.ndarray, float]:
     loo = LeaveOneOut()
     y_true, y_pred = [], []
     for train_index, test_index in loo.split(X):
         X_train, X_test = X[train_index], X[test_index]
         y_train, y_test = y[train_index], y[test_index]
         model.fit(X_train, y_train)
+        if top_k is not None:
+            # Rank on the training fold so the held-out program cannot influence selection.
+            ranking = get_feature_importance(model, list(range(X.shape[1])))
+            selected = ranking['feature'].head(top_k).to_numpy()
+            X_test = X_test[:, selected]
+            model.fit(X_train[:, selected], y_train)
         pred = model.predict(X_test)
         y_true.append(y_test[0])
         y_pred.append(pred[0])
@@ -29,6 +35,8 @@ def compute_classification_metrics(y_true: np.ndarray, y_pred: np.ndarray, label
 def generate_confusion_matrix(y_true: np.ndarray, y_pred: np.ndarray, labels: List[str]) -> Tuple[np.ndarray, Optional[Any]]:
     cm = confusion_matrix(y_true, y_pred, labels=labels)
     try:
+        import matplotlib
+        matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         import seaborn as sns
         fig, ax = plt.subplots(figsize=(8, 6))
