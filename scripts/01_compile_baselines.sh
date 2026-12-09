@@ -29,7 +29,7 @@ mkdir -p "$DATASET_DIR" "$BIN_DIR"
 
 if [ ! -d "$BENCHMARK_DIR" ]; then
     echo "ERROR: Benchmark directory not found at $BENCHMARK_DIR or under $PROJECT_DIR/benchmarks."
-    echo "Please ensure PolyBench is unpacked in benchmarks/polybench"
+    echo "Run python3 scripts/setup_polybench.py to install the benchmark sources."
     exit 1
 fi
 

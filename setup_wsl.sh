@@ -4,7 +4,7 @@ set -euo pipefail
 echo "Setting up WSL environment..."
 
 # Check and install system packages
-if ! command -v clang &> /dev/null || ! command -v opt &> /dev/null || ! command -v python3 &> /dev/null; then
+if ! command -v clang &> /dev/null || ! command -v opt &> /dev/null || ! command -v llc &> /dev/null || ! command -v python3 &> /dev/null; then
     echo "Installing system dependencies..."
     sudo apt-get update
     sudo apt-get install -y clang llvm llvm-dev build-essential cmake ninja-build python3 python3-pip python3-venv time
@@ -30,6 +30,7 @@ pip install -r requirements.txt
 echo "Verifying installation..."
 clang --version
 opt --version
+llc --version
 python3 -c "import numpy; import pandas; import sklearn; import xgboost; print('Python imports successful!')"
 
 echo "Setup completed successfully!"

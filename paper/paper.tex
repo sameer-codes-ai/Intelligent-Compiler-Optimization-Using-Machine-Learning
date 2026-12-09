@@ -1,0 +1,202 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage{booktabs,graphicx,hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+
+\title{Selecting Clang Optimization Levels from Static LLVM IR Features}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1em}
+
+\begin{abstract}
+We evaluate whether static features of unoptimized LLVM intermediate
+representation can predict which of four stock Clang optimization levels
+minimizes runtime. We use 30 PolyBench/C 3.2 programs, 26 static features, and
+ten archived timing measurements per program and level. Leave-one-program-out
+accuracy was 36.7\% for the majority baseline, 23.3\% for both Decision Tree
+and Random Forest, and 13.3\% for XGBoost. Random Forest selections achieved a
+geometric mean speedup of $0.959\times$ relative to fixed \texttt{-O3} on the
+archived measurements. In a fresh standard-input run on 24 verified programs,
+Random Forest achieved 25.0\% accuracy and $1.006\times$ speedup over
+\texttt{-O3} (95\% interval $[0.961, 1.056]$). The results do not establish a
+consistent runtime advantage over fixed optimization levels.
+\end{abstract}
+
+\section{Introduction}
+Stock Clang optimization levels provide readily available combinations of
+compiler transformations. Their effectiveness varies with the program, and a
+per-program search requires compiling and running alternatives. We study
+whether a single prediction from inexpensive static IR features can choose a
+competitive stock level. We measure agreement with the fastest observed
+level and runtime relative to fixed levels. The second outcome
+captures the cost of choosing a level whose performance is close to, or far
+from, the optimum. This study keeps the candidate set at \texttt{-O0} through
+\texttt{-O3}.
+
+\section{Related work}
+Milepost GCC uses static program properties and feedback to adapt compiler
+choices~\cite{milepost}. MLGO learns policies for decisions within
+LLVM~\cite{mlgo}. AutoPhase explores pass orderings for high-level synthesis,
+and CompilerGym standardizes the interface for learning and searching over
+compiler actions~\cite{autophase,compilergym}. IR2Vec and ProGraML provide
+learned and graph-based representations that capture information beyond
+instruction counts~\cite{ir2vec,programl}. BOCA and GroupTuner use measured
+performance to guide iterative configuration search~\cite{boca,grouptuner}.
+Our experiment uses one static prediction per program with four stock levels
+and evaluates the cost of those selections with a common set of baseline
+measurements. The artifact includes a 21-study literature matrix.
+
+\section{Experimental method}
+\paragraph{Programs and labels.}
+The archived data cover the 30 programs in the bundled PolyBench/C
+3.2 suite~\cite{polybench}. The raw CSV contains 1,200 execution measurements,
+with ten observations per program and level. For each of the 120
+program-level combinations we compute the median. The target for a program
+is the level with the smallest median. The labels are distributed as
+2, 9, 11, and 8 across levels \texttt{-O0} to \texttt{-O3}, respectively.
+The original timing archive does not include exact machine and compiler
+provenance. Its reported compile times and executable sizes are auxiliary
+measurements.
+
+We ran an independent correctness check with Clang 21.1.8 on WSL2 using
+the small-input preset. Six programs printed non-finite values at all
+four levels, namely \texttt{cholesky}, \texttt{gramschmidt}, \texttt{lu},
+\texttt{ludcmp}, \texttt{trisolv}, and \texttt{trmm}. The same six failed on the
+standard preset. A targeted Cholesky check found 522,753 non-finite printed values at
+both \texttt{-O0} and \texttt{-O1} for its singular input. Each preset
+produced 960 timings for the 24 programs with finite, matching outputs at
+all four levels. We analyzed each fresh run independently. The main table
+below reports the archived results.
+
+\paragraph{Features and models.}
+A text parser extracts 26 scalar features from IR emitted at \texttt{-O0},
+including counts of instructions, functions, and basic blocks, control flow
+and memory operations, and derived densities. The models are a training-fold
+majority predictor, Decision Tree, Random Forest, and XGBoost. We use their
+fixed defaults from the artifact and seed 42. In feature ablation, each
+top-$k$ set is ranked by Random Forest importance within the training fold.
+
+\paragraph{Held-out evaluation.}
+For each fold, the fit uses all programs in the cohort except the held-out
+program. We retain the selected level and look up its median runtime for the
+held-out program. We compare this value with the fixed-level median for the
+same program. The oracle selects the smallest observed median and provides
+an upper reference for this lookup experiment. It sees the measurements used
+to score it. We report accuracy and macro F1, and summarize paired runtime
+ratios as a geometric mean. Confidence intervals use 10,000 bootstrap samples
+of program-level log ratios. Wilcoxon p-values are exploratory and
+unadjusted. The report highlights Random Forest as the prototype's default
+model and includes matched comparisons for every model in the artifact.
+
+\section{Results}
+\begin{table}[!htb]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Model & Accuracy & Macro F1 \\
+\midrule
+Majority class & 36.7\% & 0.134 \\
+Decision Tree  & 23.3\% & 0.168 \\
+Random Forest  & 23.3\% & 0.174 \\
+XGBoost        & 13.3\% & 0.091 \\
+\bottomrule
+\end{tabular}
+\caption{Leave-one-program-out classification performance on 30 programs.}
+\end{table}
+
+The majority predictor had the highest classification accuracy. Random
+Forest produced the highest macro F1 and matched the fastest observed
+level on seven programs. Its choices averaged 2.108 seconds per program.
+The fixed \texttt{-O3} mean was 1.992 seconds, and the observed oracle mean
+was 1.776 seconds. These arithmetic means combine programs with different
+runtime scales, so we also report paired ratios. Against \texttt{-O3}, the
+Random Forest geometric mean speedup was $0.959\times$ (95\% paired bootstrap
+interval $[0.907, 1.015]$). Against \texttt{-O2}, it was $0.908\times$
+(interval $[0.832, 0.980]$).
+
+\begin{table}[!htb]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Fixed level & Geometric speedup & Faster & Tied & Slower \\
+\midrule
+\texttt{-O0} & 2.386 & 26 & 0 & 4 \\
+\texttt{-O1} & 1.031 & 11 & 10 & 9 \\
+\texttt{-O2} & 0.908 & 9 & 10 & 11 \\
+\texttt{-O3} & 0.959 & 9 & 10 & 11 \\
+\bottomrule
+\end{tabular}
+\caption{Random Forest versus fixed optimization levels. Speedup is the
+fixed-level time divided by the selected-level time for the same program.
+Values above one favor Random Forest.}
+\end{table}
+
+In the ablation study, the five control-flow features matched the
+majority baseline at 36.7\% accuracy. The full feature set reached 23.3\%.
+Ranking features within each fold yielded 10.0\% accuracy with ten
+features and 6.7\% with five. These are exploratory comparisons on the
+same 30 programs.
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\textbf{Sensitivity to benchmark output.}
+We repeated leave-one-out evaluation after excluding the six programs
+flagged by the small-input checks. On the remaining 24 archived programs,
+Random Forest reached 25.0\% accuracy compared with 37.5\% for the
+majority baseline. Its geometric mean speedup relative to \texttt{-O3}
+was $0.982\times$ (95\% interval $[0.904, 1.071]$). Removing only
+Cholesky yielded $0.927\times$ (95\% interval $[0.875, 0.974]$).
+Both point estimates trailed fixed \texttt{-O3}.
+\end{minipage}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=.77\linewidth]{../plots/fig3_performance_comparison.png}
+\caption{Arithmetic means of per-program median runtimes. ML denotes the
+held-out Random Forest selections.}
+\end{figure}
+
+\paragraph{Fresh measurements.}
+On the small preset, accuracy was 45.8\% for the majority baseline,
+41.7\% for Decision Tree, 29.2\% for Random Forest, and 25.0\% for
+XGBoost. On the standard preset, the corresponding results were 41.7\%,
+12.5\%, 25.0\%, and 16.7\%. The fastest observed level changed between
+presets for 14 of the 24 programs. Relative to fixed \texttt{-O3},
+Random Forest achieved $0.987\times$ (95\% interval $[0.922, 1.047]$)
+on small inputs and $1.006\times$ (interval $[0.961, 1.056]$) on standard
+inputs. Its standard-input point estimate relative to \texttt{-O2} was
+$0.987\times$.
+
+\section{Limitations and reproducibility}
+Thirty related numerical kernels offer limited coverage of real-world
+software. Some kernels share common implementation patterns, and leave-one-out
+folds from one suite can be easier than predicting for a new program family.
+The label is based on a finite set of samples, and close levels can exchange
+rank when measured again. The historical archive has incomplete original
+provenance, and the fresh measurements use a single Clang version and WSL2
+host. The runtime lookup excludes IR generation, feature extraction, model
+loading, inference, and recompilation overhead.
+
+The artifact provides the raw timings and the per-fold predictions
+separately. It also provides a source-mode command that compiles and times a
+program using a saved model and records the compilation and inference costs.
+The baseline scripts support isolated output directories, verify printed
+results against \texttt{-O0}, and log their compiler and hardware context. A
+future generalization experiment should hold out entire program families,
+include independent benchmarks and repeated measurement sessions, and consider
+predicting per-level runtime directly.
+
+\section{Conclusion}
+The majority predictor had the highest accuracy in the archived and both
+fresh evaluations. Random Forest's geometric mean runtime was close to
+fixed \texttt{-O3} on the fresh datasets. The paired intervals include
+equal performance, and the benchmark inputs change many optimal-level
+labels. The pipeline provides a reproducible baseline for adaptive
+compiler configuration.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

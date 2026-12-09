@@ -25,6 +25,7 @@ mkdir -p "$IR_DIR"
 
 if [ ! -d "$BENCHMARK_DIR" ]; then
     echo "ERROR: Benchmark directory not found at $BENCHMARK_DIR."
+    echo "Run python3 scripts/setup_polybench.py to install the benchmark sources."
     exit 1
 fi
 

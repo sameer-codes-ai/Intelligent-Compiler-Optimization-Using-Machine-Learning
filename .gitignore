@@ -7,6 +7,9 @@ __pycache__/
 .env
 
 # LLVM build artifacts
+benchmarks/polybench/
+benchmarks/polybench-c-3.2.tar.gz
+datasets/raw/binaries/
 datasets/raw/*.o
 datasets/raw/*.bc
 datasets/raw/*.ll
@@ -31,4 +34,4 @@ models/saved/*.pkl
 
 # Documentation
 docs/
-paper/
+paper/*.pdf

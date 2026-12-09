@@ -1,5 +1,7 @@
 # A Machine Learning-Based Approach for Adaptive Selection of Compiler Optimization Passes
 
+Version 1 is a reproducible research baseline for choosing stock Clang optimization levels. On 24 verified standard-input programs, Random Forest reached 25.0% held-out accuracy versus 41.7% for the majority baseline. Its geometric mean speedup over fixed `-O3` was 1.006×, with a 95% interval of 0.961× to 1.056×. [Read the paper](findings.pdf) or inspect the [standard-input results](results/standard_input_paired_comparisons.csv).
+
 ## Research Question
 
 > **Can static program characteristics extracted from LLVM IR be used to predict compiler optimization strategies that achieve competitive performance compared with conventional fixed optimization levels?**
@@ -77,7 +79,7 @@ This project implements a lightweight ML-based framework that:
 ├── setup_wsl.sh                   # WSL/LLVM environment setup
 │
 ├── benchmarks/
-│   └── polybench/                 # PolyBench/C 3.2 (30 benchmarks)
+│   └── polybench/                 # Upstream PolyBench/C 3.2, installed separately
 │
 ├── feature_extraction/            # LLVM IR feature extraction module
 │   ├── feature_definitions.py     # 26 feature definitions
@@ -127,25 +129,31 @@ This project implements a lightweight ML-based framework that:
 
 ## Quick Start
 
-### 1. Environment Setup (WSL)
+### 1. Set up Linux or WSL
+
+On Windows, start WSL and open the checkout from its Linux shell. Run these commands from the repository root.
 
 ```bash
-# Start WSL
-wsl
-
-# Navigate to project
-cd "/mnt/c/Users/s/CODING JOURNEY/A Machine Learning-Based Approach for Adaptive Selection of Compiler Optimization Passes"
-
-# Run setup
 bash setup_wsl.sh
 source .venv/bin/activate
+python3 -m unittest discover -s tests -v
 ```
 
 ### 2. Run the pipeline
 
-The repository includes PolyBench/C 3.2. Run stages 06 through 09 on the checked-in dataset, or use the commands below to keep a fresh experiment in `build/`.
+Run stages 06 through 09 directly on the checked-in data to reproduce the archived-data analysis.
 
 ```bash
+python3 scripts/06_train_models.py
+python3 scripts/07_predict_and_compile.py
+python3 scripts/08_evaluate.py
+python3 scripts/09_generate_plots.py
+```
+
+For a fresh measurement run, install the upstream benchmark sources first. The installer checks the source archive against the SHA-256 used for the experiments.
+
+```bash
+python3 scripts/setup_polybench.py
 export BENCHMARK_OUTPUT_DIR="$PWD/build/baselines"
 export BENCHMARK_VERIFY_OUTPUT=1
 export BENCHMARK_SKIP_INVALID=1
@@ -195,18 +203,18 @@ The command generates unoptimized IR, predicts a level, compiles, runs one warm-
 | Random Forest | sklearn RandomForestClassifier | Ensemble with feature importance |
 | XGBoost | XGBClassifier | Gradient boosting baseline |
 
-Evaluation uses **Leave-One-Out Cross-Validation** (appropriate for n=30 samples).
+Evaluation uses **leave-one-program-out cross-validation**. The archived dataset covers 30 programs. Each fresh dataset covers the 24 programs that passed output checks.
 
 ## Benchmarks
 
-The 30 C programs in the bundled PolyBench/C 3.2 tree constitute the evaluation set. See the [dataset](datasets/dataset.csv) for the exact program list and the [release notes](benchmarks/polybench/README) for the suite version.
+The archived evaluation uses the 30 programs in [PolyBench/C 3.2](https://www.cs.colostate.edu/~pouchet/software/polybench/). The [dataset](datasets/dataset.csv) lists the exact programs. If you already have the upstream archive, pass it to `python3 scripts/setup_polybench.py --archive /path/to/polybench-c-3.2.tar.gz` to install it offline.
 
 ## Reproducibility
 
 - The ML and bootstrap seed defaults to 42. Pass the same `--seed` to stages 06 and 08 to change it.
 - The benchmark runner rotates optimization-level order over ten measured runs per level after one warm-up. A failed execution or invalid timer output aborts the run. Compiler, CPU, OS, dataset preset, and run count are recorded in `environment.txt`.
 - With output verification enabled, the compile stage compares the printed result arrays from each level with those from `-O0`.
-- The archived dataset contains all 30 programs. The verified workflow above checks every level and times only programs with four matching, finite outputs. It records every failed check in `output_checks.csv`. The bundled Cholesky kernel, for example, has a singular input and produces non-finite values even at `-O0`. Omit `BENCHMARK_SKIP_INVALID` to make any failed output check stop the experiment.
+- The archived dataset contains all 30 programs. The verified workflow above checks every level and times only programs with four matching, finite outputs. It records every failed check in `output_checks.csv`. The upstream Cholesky kernel, for example, has a singular input and produces non-finite values even at `-O0`. Omit `BENCHMARK_SKIP_INVALID` to make any failed output check stop the experiment.
 - Runtime tables use held-out predictions. Compile time and executable size in the evaluation are baseline lookups. Source mode measures the cost of the prediction workflow directly.
 - See the [paper](paper/paper.tex), [literature matrix](paper/literature_matrix.md), [paired runtime comparisons](results/paired_comparisons.csv), and [sensitivity analysis](results/sensitivity_analysis.csv) for findings and limitations. The small-input run has its own [output checks](results/small_input_output_checks.csv), [environment record](results/small_input_environment.txt), [model metrics](results/small_input_model_comparison.csv), and [paired runtime comparisons](results/small_input_paired_comparisons.csv).
 - To repeat the sensitivity analysis, filter a copy of the archived dataset by removing `cholesky` or the six programs marked non-finite in the small-input output checks. Run stages 06 through 08 on the filtered copy to generate its held-out predictions and comparisons.
@@ -216,4 +224,4 @@ To rebuild the paper after regenerating the checked-in plots, run `cd paper && t
 
 ## License
 
-MIT
+The project code is available under the [MIT License](LICENSE). PolyBench/C 3.2 is obtained separately from [upstream](https://www.cs.colostate.edu/~pouchet/software/polybench/) under its own terms.
