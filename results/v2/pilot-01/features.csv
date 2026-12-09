@@ -1,0 +1,4 @@
+program,preset,num_functions,num_basic_blocks,num_instructions,avg_bb_size,max_bb_size,num_globals,num_branches,num_cond_branches,num_uncond_branches,num_phi_nodes,num_switch_insts,num_load,num_store,num_alloca,num_call,num_int_arith,num_float_arith,num_icmp,num_fcmp,num_gep,num_bitcast,branch_density,memory_density,arith_density,avg_args_per_func,inst_per_func
+gemm,SMALL_DATASET,4,53,383,7.226415094339623,59,1,49,14,35,0,0,104,57,37,47,14,8,14,0,24,0,0.1279373368146214,0.42036553524804177,0.057441253263707574,5.25,95.75
+jacobi-2d-imper,SMALL_DATASET,4,45,334,7.4222222222222225,58,1,41,12,29,0,0,93,38,23,38,22,7,12,0,28,0,0.12275449101796407,0.39221556886227543,0.08682634730538923,2.75,83.5
+floyd-warshall,SMALL_DATASET,4,40,260,6.5,27,1,36,11,25,1,0,74,27,18,30,12,4,10,1,22,0,0.13846153846153847,0.38846153846153847,0.06153846153846154,2.0,65.0

@@ -1,0 +1,10 @@
+{
+  "opt-O2": "default<O2>",
+  "opt-O1": "default<O1>",
+  "o1-loop-vectorize": "default<O1>,function(loop-vectorize)",
+  "o1-slp-vectorize": "default<O1>,function(slp-vectorizer)",
+  "o1-loop-then-slp": "default<O1>,function(loop-vectorize,slp-vectorizer)",
+  "o1-slp-then-loop": "default<O1>,function(slp-vectorizer,loop-vectorize)",
+  "o1-loop-unroll": "default<O1>,function(loop-unroll)",
+  "o1-vectorize-then-unroll": "default<O1>,function(loop-vectorize,loop-unroll)"
+}

@@ -209,6 +209,25 @@ Evaluation uses **leave-one-program-out cross-validation**. The archived dataset
 
 The archived evaluation uses the 30 programs in [PolyBench/C 3.2](https://www.cs.colostate.edu/~pouchet/software/polybench/). The [dataset](datasets/dataset.csv) lists the exact programs. If you already have the upstream archive, pass it to `python3 scripts/setup_polybench.py --archive /path/to/polybench-c-3.2.tar.gz` to install it offline.
 
+## Version 2 pass-selection preview
+
+The pilot uses matching `clang`, `opt`, and `llc` versions under Linux or WSL.
+
+```bash
+source .venv/bin/activate
+python3 scripts/setup_polybench.py
+python3 scripts/run_pass_pilot.py --outdir build/v2/new-run
+python3 scripts/run_pass_pilot.py --outdir build/v2/new-repeat --seed 43
+```
+
+The default run covers GEMM, Jacobi 2D, and Floyd–Warshall on the small preset. Pass a PolyBench/C 3.2 source path as a positional argument to run one program. Use `--pipelines scripts/v2_vectorization_pipelines.json` to try the [vectorization and unrolling candidates](scripts/v2_vectorization_pipelines.json) around `default<O1>`. Choose a fresh output directory for each run.
+
+The custom candidates share one front-end IR input and the same backend and linker settings. The `opt-O2` control runs LLVM's `default<O2>` pipeline through this route. The `clang-O2` and `clang-O3` baselines compile the benchmark source directly, with the same prebuilt PolyBench support object used for all candidates. The pilot verifies LLVM IR and checks the executable's printed arrays against a direct `-O0` reference before timing.
+
+Each run writes `experiment.json`, `features.csv`, `summary.csv`, and `runtime_results.csv`. In the summary, `timed_as` names the candidate whose timings were used. Custom candidates that produce byte-identical object files share one set of timings. Compile time covers the relevant kernel compilation stages and linking. The runner builds the shared support object once per program and verifies IR in a separate invocation.
+
+The two [default-pipeline runs](results/v2/pilot-02/summary.csv) produced one unique custom object per benchmark. Adding loop vectorization to `default<O1>` reduced Jacobi 2D's median runtime in both [small-input](results/v2/vector-02/summary.csv) runs and the [standard-input check](results/v2/jacobi-standard/summary.csv). On standard inputs the vectorized candidate was within 1% of the matched `default<O2>` control, with a gap smaller than the within-run timing spread. The pilot uses these comparisons to screen candidates for the larger experiment.
+
 ## Reproducibility
 
 - The ML and bootstrap seed defaults to 42. Pass the same `--seed` to stages 06 and 08 to change it.

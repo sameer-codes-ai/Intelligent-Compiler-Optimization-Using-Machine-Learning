@@ -1,0 +1,10 @@
+{
+  "opt-O2": "default<O2>",
+  "post-instcombine": "default<O2>,function(instcombine)",
+  "post-simplifycfg": "default<O2>,function(simplifycfg)",
+  "post-gvn": "default<O2>,function(gvn)",
+  "post-dse": "default<O2>,function(dse)",
+  "post-instcombine-simplifycfg": "default<O2>,function(instcombine,simplifycfg)",
+  "post-simplifycfg-instcombine": "default<O2>,function(simplifycfg,instcombine)",
+  "pre-instcombine-simplifycfg": "function(instcombine,simplifycfg),default<O2>"
+}
